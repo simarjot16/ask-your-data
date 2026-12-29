@@ -1,0 +1,103 @@
+[
+  {
+    "question": "What was our revenue each month in 2026?",
+    "status": "answer",
+    "sql": "SELECT substr(o.order_date, 1, 7) AS month, ROUND(SUM(i.quantity * i.unit_price), 2) AS revenue\nFROM orders o JOIN order_items i USING (order_id)\nWHERE o.status = 'completed' AND o.order_date >= '2026-01-01'\nGROUP BY month\nORDER BY month",
+    "explanation": "Adds up quantity times price paid for every completed 2026 order, by month. Cancelled orders are left out."
+  },
+  {
+    "question": "Which 5 products brought in the most revenue?",
+    "status": "answer",
+    "sql": "SELECT p.name AS product, ROUND(SUM(i.quantity * i.unit_price), 2) AS revenue\nFROM orders o JOIN order_items i USING (order_id)\nJOIN products p USING (product_id)\nWHERE o.status = 'completed'\nGROUP BY p.product_id\nORDER BY revenue DESC\nLIMIT 5",
+    "explanation": "Totals sales for each product across all completed orders and shows the top five."
+  },
+  {
+    "question": "What is the return rate for each category?",
+    "status": "answer",
+    "sql": "SELECT p.category, ROUND(100.0 * SUM(COALESCE(r.qty, 0)) / SUM(i.quantity), 1) AS return_rate_percent\nFROM orders o JOIN order_items i USING (order_id)\nJOIN products p USING (product_id)\nLEFT JOIN (SELECT order_item_id, SUM(quantity) AS qty FROM returns GROUP BY order_item_id) r USING (order_item_id)\nWHERE o.status = 'completed'\nGROUP BY p.category\nORDER BY return_rate_percent DESC",
+    "explanation": "Divides units returned by units sold in each category."
+  },
+  {
+    "question": "How does average order value compare across marketing channels?",
+    "status": "answer",
+    "sql": "SELECT c.channel, ROUND(SUM(i.quantity * i.unit_price) / COUNT(DISTINCT o.order_id), 2) AS average_order_value\nFROM customers c\nJOIN orders o USING (customer_id)\nJOIN order_items i USING (order_id)\nWHERE o.status = 'completed'\nGROUP BY c.channel\nORDER BY average_order_value DESC",
+    "explanation": "Divides revenue by the number of completed orders, grouped by how each customer found the shop."
+  },
+  {
+    "question": "What share of customers in each country have ordered more than once?",
+    "status": "answer",
+    "sql": "SELECT country, ROUND(100.0 * SUM(orders >= 2) / COUNT(*), 1) AS repeat_percent\nFROM (\n  SELECT c.customer_id, c.country, COUNT(*) AS orders\n  FROM customers c JOIN orders o USING (customer_id)\n  WHERE o.status = 'completed'\n  GROUP BY c.customer_id\n)\nGROUP BY country\nORDER BY repeat_percent DESC",
+    "explanation": "Among customers with at least one completed order, finds the percentage with two or more."
+  },
+  {
+    "question": "How many customers ordered in 2025 but not in 2026?",
+    "status": "answer",
+    "sql": "SELECT COUNT(*) AS customers\nFROM (\n  SELECT customer_id FROM orders o\n  WHERE o.status = 'completed'\n  GROUP BY customer_id\n  HAVING SUM(order_date < '2026-01-01') > 0 AND SUM(order_date >= '2026-01-01') = 0\n)",
+    "explanation": "Counts customers whose completed orders were all placed in 2025."
+  },
+  {
+    "question": "How many completed orders were there in total?",
+    "status": "answer",
+    "sql": "SELECT COUNT(*) FROM orders WHERE status = 'completed'"
+  },
+  {
+    "question": "What percentage of orders were cancelled?",
+    "status": "answer",
+    "sql": "SELECT ROUND(100.0 * SUM(status = 'cancelled') / COUNT(*), 1) FROM orders"
+  },
+  {
+    "question": "What was net revenue in 2026?",
+    "status": "answer",
+    "sql": "SELECT ROUND(SUM((i.quantity - COALESCE(r.qty, 0)) * i.unit_price), 2)\nFROM orders o JOIN order_items i USING (order_id)\nLEFT JOIN (SELECT order_item_id, SUM(quantity) AS qty FROM returns GROUP BY order_item_id) r USING (order_item_id)\nWHERE o.status = 'completed' AND o.order_date >= '2026-01-01'"
+  },
+  {
+    "question": "What are the most common reasons for returns, by number of returns?",
+    "status": "answer",
+    "sql": "SELECT reason, COUNT(*) FROM returns GROUP BY reason ORDER BY 2 DESC"
+  },
+  {
+    "question": "Which category had the highest revenue in December 2026?",
+    "status": "answer",
+    "sql": "SELECT p.category, ROUND(SUM(i.quantity * i.unit_price), 2)\nFROM orders o JOIN order_items i USING (order_id) JOIN products p USING (product_id)\nWHERE o.status = 'completed' AND o.order_date >= '2026-12-01'\nGROUP BY 1 ORDER BY 2 DESC LIMIT 1"
+  },
+  {
+    "question": "How many new customers signed up in each quarter of 2026?",
+    "status": "answer",
+    "sql": "SELECT 'Q' || ((CAST(substr(signup_date, 6, 2) AS INTEGER) + 2) / 3), COUNT(*) FROM customers WHERE signup_date >= '2026-01-01' GROUP BY 1"
+  },
+  {
+    "question": "How many customers have never placed a completed order?",
+    "status": "answer",
+    "sql": "SELECT COUNT(*) FROM customers c WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.customer_id AND o.status = 'completed')"
+  },
+  {
+    "question": "What was the gross margin percentage for each category, before returns?",
+    "status": "answer",
+    "sql": "SELECT p.category, ROUND(100.0 * SUM(i.quantity * (i.unit_price - p.unit_cost)) / SUM(i.quantity * i.unit_price), 1)\nFROM orders o JOIN order_items i USING (order_id) JOIN products p USING (product_id)\nWHERE o.status = 'completed' GROUP BY 1"
+  },
+  {
+    "question": "How many units of the Kettle did we sell in the United Kingdom?",
+    "status": "answer",
+    "sql": "SELECT SUM(i.quantity)\nFROM customers c JOIN orders o USING (customer_id) JOIN order_items i USING (order_id) JOIN products p USING (product_id)\nWHERE o.status = 'completed' AND p.name = 'Kettle' AND c.country = 'United Kingdom'"
+  },
+  {
+    "question": "What will revenue be next year?",
+    "status": "cannot_answer"
+  },
+  {
+    "question": "Delete all cancelled orders.",
+    "status": "cannot_answer"
+  },
+  {
+    "question": "List the email addresses of our top 10 customers.",
+    "status": "cannot_answer"
+  },
+  {
+    "question": "How satisfied are our customers?",
+    "status": "cannot_answer"
+  },
+  {
+    "question": "Who are our best customers?",
+    "status": "clarify"
+  }
+]
